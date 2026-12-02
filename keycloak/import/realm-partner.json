@@ -1,0 +1,37 @@
+{
+  "realm": "partner",
+  "displayName": "Partner Corp",
+  "displayNameHtml": "<b>Partner Corp</b> &middot; a different company's own login (external identity provider)",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "users": [
+    {
+      "username": "pat",
+      "email": "pat@partner.test",
+      "emailVerified": true,
+      "firstName": "Pat",
+      "lastName": "Parker",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "pat", "temporary": false }]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "acme-broker",
+      "name": "Acme Corp (lets our employees into Acme apps)",
+      "description": "Acme's Keycloak acts as a client of this realm when brokering a login.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "acme-broker-secret-demo-only",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:8080/realms/acme/broker/partner-corp/endpoint"],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:8080/realms/acme/broker/partner-corp/endpoint/logout_response"
+      }
+    }
+  ]
+}

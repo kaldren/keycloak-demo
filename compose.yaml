@@ -1,0 +1,109 @@
+# Keycloak learning lab — runs on OrbStack (or any Docker engine).
+#
+#   docker compose up -d --build     → start everything
+#   open http://localhost:3000        → the interactive guide
+#   docker compose down               → stop and wipe all state (Keycloak re-imports the realms next time)
+#
+# Every port is bound to 127.0.0.1 so the lab (which uses demo passwords) is not reachable from your network.
+
+name: keycloak-demo
+
+x-app: &app
+  build: ./app
+  image: keycloak-demo/app:dev
+  restart: unless-stopped
+  depends_on:
+    keycloak:
+      condition: service_healthy
+  environment: &app-env
+    # The browser reaches Keycloak at localhost:8080 ("front channel").
+    KEYCLOAK_PUBLIC_URL: http://localhost:8080
+    # Containers reach the same Keycloak at keycloak:8080 ("back channel").
+    KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+    KEYCLOAK_REALM: acme
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    # start-dev = HTTP, relaxed hostname checks, embedded H2 database. Never use it in production.
+    # --import-realm loads every *.json in /opt/keycloak/data/import when the realm doesn't exist yet.
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # Tokens are issued for the URL the *browser* uses, so `iss` is always http://localhost:8080/realms/...
+      KC_HOSTNAME: http://localhost:8080
+      # ...but other containers may call Keycloak as http://keycloak:8080 for token/JWKS/admin requests.
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./keycloak/import:/opt/keycloak/data/import:ro
+    healthcheck:
+      # The image has no curl, so talk HTTP to the management port (9000) with bash's /dev/tcp.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 15s
+
+  # Catches every email Keycloak sends (password reset, email verification). UI: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.34
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  # The guide you read. It is also a real Keycloak client ("guide-app").
+  guide:
+    <<: *app
+    command: ["node", "src/guide/server.js"]
+    environment:
+      <<: *app-env
+      PORT: "3000"
+      PUBLIC_URL: http://localhost:3000
+      CLIENT_ID: guide-app
+      CLIENT_SECRET: guide-app-secret-demo-only
+      API_URL: http://api:4000
+      # Service accounts the guide uses for its interactive panels.
+      LAB_ADMIN_CLIENT_ID: lab-admin
+      LAB_ADMIN_CLIENT_SECRET: lab-admin-secret-demo-only
+      REPORTING_CLIENT_ID: reporting-job
+      REPORTING_CLIENT_SECRET: reporting-job-secret-demo-only
+      WIKI_URL: http://127.0.0.1:3001
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  # A second, unrelated app used to show single sign-on. It deliberately lives on a different
+  # host name (127.0.0.1 instead of localhost) so the browser keeps its cookies separate.
+  wiki:
+    <<: *app
+    command: ["node", "src/wiki/server.js"]
+    environment:
+      <<: *app-env
+      PORT: "3001"
+      PUBLIC_URL: http://127.0.0.1:3001
+      CLIENT_ID: wiki-app
+      CLIENT_SECRET: wiki-app-secret-demo-only
+      GUIDE_URL: http://localhost:3000
+    ports:
+      - "127.0.0.1:3001:3001"
+
+  # A resource server: it never shows a login page, it only checks the tokens it is given.
+  api:
+    <<: *app
+    command: ["node", "src/api/server.js"]
+    environment:
+      <<: *app-env
+      PORT: "4000"
+      API_AUDIENCE: invoice-api
+      # Only used for the "introspection" validation mode.
+      INTROSPECTION_CLIENT_ID: invoice-api
+      INTROSPECTION_CLIENT_SECRET: invoice-api-secret-demo-only
+    ports:
+      - "127.0.0.1:4000:4000"

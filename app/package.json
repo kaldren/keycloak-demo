@@ -1,0 +1,17 @@
+{
+  "name": "keycloak-lab-apps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Guide, the Wiki and the Invoice API of the Keycloak learning lab",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "guide": "node src/guide/server.js",
+    "wiki": "node src/wiki/server.js",
+    "api": "node src/api/server.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "jose": "^6.2.19"
+  }
+}
