@@ -7,6 +7,8 @@ An interactive guide that runs next to a real Keycloak. Over 11 chapters you log
 get into a second app without a password, revoke sessions, switch on MFA, run a machine client, and sign in through another company's
 identity provider. The last chapter turns all of that into a decision: **when to use Keycloak, and when not to**.
 
+![The Keycloak Lab guide open on chapter 1, "Why Keycloak exists", with the chapter list on the left and a comparison of apps with and without Keycloak](docs/images/welcome.png)
+
 Architecture and the reasons behind each choice are in [STACK.md](STACK.md).
 
 ## Prerequisites
